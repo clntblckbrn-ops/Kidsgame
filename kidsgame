@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spoon Breaker</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;600&display=swap');
+
+        :root {
+            --glow-color: #00ffff;
+            --background-color: #0d0221;
+            --text-color: #f0f8ff;
+            --brick-color-1: #ff00ff;
+            --brick-color-2: #ff7f00;
+            --brick-color-3: #ffff00;
+            --letter-color: #ffffff;
+        }
+
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-color: var(--background-color);
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            color: var(--text-color);
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .game-wrapper {
+            position: relative;
+        }
+
+        .game-container {
+            border: 2px solid var(--glow-color);
+            border-radius: 15px;
+            box-shadow: 0 0 25px var(--glow-color), inset 0 0 15px var(--glow-color);
+            padding: 15px;
+            background-color: rgba(13, 2, 33, 0.8);
+            backdrop-filter: blur(5px);
+        }
+
+        canvas {
+            display: block;
+            background: linear-gradient(180deg, rgba(13, 2, 33, 0) 0%, rgba(0, 255, 255, 0.1) 100%);
+            border-radius: 10px;
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            padding: 10px 0 20px 0;
+            font-size: 1.5em;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .info-panel span {
+            text-shadow: 0 0 10px var(--glow-color);
+        }
+        
+        .powerup-tracker {
+            display: flex;
+            justify-content: space-around;
+            width: 100%;
+            margin-top: 20px;
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+
+        .powerup-name span {
+            opacity: 0.3;
+            transition: opacity 0.3s ease;
+            margin: 0 2px;
+        }
+        
+        .powerup-name span.collected {
+            opacity: 1;
+            color: var(--glow-color);
+            text-shadow: 0 0 15px var(--glow-color);
+        }
+
+
+        #game-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            background-color: rgba(13, 2, 33, 0.85);
+            color: white;
+            text-align: center;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+            z-index: 10;
+        }
+
+        #game-overlay.hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        #game-overlay h1 {
+            font-size: 4rem;
+            margin-bottom: 0;
+            font-weight: 600;
+            color: var(--glow-color);
+            text-shadow: 0 0 20px var(--glow-color);
+        }
+        
+        #game-overlay p {
+            font-size: 1.2rem;
+            margin-top: 10px;
+            margin-bottom: 30px;
+            font-weight: 300;
+        }
+        
+        #game-overlay input {
+            font-family: 'Poppins', sans-serif;
+            font-size: 1.2rem;
+            padding: 10px;
+            width: 80%;
+            max-width: 300px;
+            margin-bottom: 20px;
+            border-radius: 5px;
+            border: 1px solid var(--glow-color);
+            background-color: rgba(255,255,255,0.1);
+            color: white;
+            text-align: center;
+        }
+        
+        #leaderboard {
+            list-style: none;
+            padding: 0;
+            margin: 20px 0;
+            width: 80%;
+            max-width: 400px;
+            text-align: left;
+            font-size: 1.1rem;
+        }
+
+        #leaderboard li {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            border-radius: 5px;
+            margin-bottom: 5px;
+            background-color: rgba(0, 255, 255, 0.1);
+        }
+
+        #leaderboard li:nth-child(1) {
+            background-color: rgba(255, 215, 0, 0.3);
+            font-weight: bold;
+        }
+
+
+        .game-button {
+            font-family: 'Poppins', sans-serif;
+            font-size: 1.5rem;
+            font-weight: 600;
+            padding: 15px 40px;
+            border: 2px solid var(--glow-color);
+            background-color: transparent;
+            color: var(--glow-color);
+            cursor: pointer;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            box-shadow: 0 0 15px var(--glow-color);
+            margin-top: 10px;
+        }
+
+        .game-button:hover {
+            background-color: var(--glow-color);
+            color: var(--background-color);
+            box-shadow: 0 0 25px var(--glow-color), 0 0 50px var(--glow-color);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-wrapper">
+        <div class="game-container">
+            <div class="info-panel">
+                <span>Score: <span id="score">0</span></span>
+                <span>Level: <span id="level">1</span></span>
+                <span>Lives: <span id="lives">3</span></span>
+            </div>
+            <canvas id="gameCanvas" width="800" height="600"></canvas>
+        </div>
+        <div class="powerup-tracker">
+            <div class="powerup-name" id="everett-tracker"></div>
+            <div class="powerup-name" id="emery-tracker"></div>
+        </div>
+    </div>
+
+    <div id="game-overlay">
+        <div id="overlay-content">
+             <h1>Spoon Breaker</h1>
+             <p>Use your mouse to control the spoon. <br/> Collect letters to unlock power-ups!</p>
+             <button id="start-button" class="game-button">Start Game</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, addDoc, query, orderBy, limit, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        const scoreEl = document.getElementById('score');
+        const livesEl = document.getElementById('lives');
+        const levelEl = document.getElementById('level');
+        const overlay = document.getElementById('game-overlay');
+        const overlayContent = document.getElementById('overlay-content');
+        const everettTrackerEl = document.getElementById('everett-tracker');
+        const emeryTrackerEl = document.getElementById('emery-tracker');
+
+        let db, auth;
+        let balls, paddle, bricks, particles;
+        let score, lives, gameOver, gameWon, currentLevel;
+        let powerups;
+        let animationFrameId;
+
+        const PADDLE_WIDTH = 150;
+        const PADDLE_HEIGHT = 20;
+        const PADDLE_CONCAVITY = 30;
+        const BALL_RADIUS = 10;
+        const BRICK_RADIUS = 20;
+        const POWERUP_DURATION = 600;
+
+        const NAMES = {
+            EVERETT: "EVERETT".split(''),
+            EMERY: "EMERY".split('')
+        };
+        
+        const levels = [
+            // Level 1: Standard Grid
+            { rows: 5, cols: 10, layout: null },
+            // Level 2: Pyramid
+            { rows: 6, cols: 11, layout: (c, r) => Math.abs(5 - c) <= r },
+            // Level 3: Checkerboard
+            { rows: 6, cols: 10, layout: (c, r) => (c + r) % 2 === 0 }
+        ];
+
+        async function setupFirebase() {
+             try {
+                const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                await signInAnonymously(auth);
+            } catch (error) {
+                console.error("Firebase initialization failed:", error);
+            }
+        }
+
+        function startGame() {
+            if(animationFrameId) cancelAnimationFrame(animationFrameId);
+            overlay.classList.add('hidden');
+            init(0);
+            loop();
+        }
+        
+        function init(levelIndex) {
+            currentLevel = levelIndex;
+            score = levelIndex > 0 ? score : 0;
+            lives = levelIndex > 0 ? lives : 3;
+            gameOver = false;
+            gameWon = false;
+            
+            paddle = { x: canvas.width / 2 - PADDLE_WIDTH / 2, y: canvas.height - 60, width: PADDLE_WIDTH, height: PADDLE_HEIGHT };
+            balls = [createBall(paddle.y - BALL_RADIUS)];
+
+            powerups = {
+                everett: { collected: [], timer: 0, required: [...NAMES.EVERETT] },
+                emery: { collected: [], timer: 0, required: [...NAMES.EMERY] },
+            };
+            
+            bricks = [];
+            particles = [];
+            const level = levels[currentLevel];
+            const colors = ['--brick-color-1', '--brick-color-2', '--brick-color-3'];
+            const brickSpacing = 10;
+            const brickOffsetTop = 50;
+            const brickOffsetLeft = 60;
+
+            let brickCount = 0;
+            for (let c = 0; c < level.cols; c++) {
+                bricks[c] = [];
+                for (let r = 0; r < level.rows; r++) {
+                    const brickX = c * (BRICK_RADIUS * 2 + brickSpacing) + brickOffsetLeft;
+                    const brickY = r * (BRICK_RADIUS * 2 + brickSpacing) + brickOffsetTop;
+                     if (level.layout && !level.layout(c, r)) {
+                        bricks[c][r] = { status: 0 };
+                        continue;
+                    }
+                    brickCount++;
+                    const colorVar = colors[(r + c) % colors.length];
+                    bricks[c][r] = { x: brickX, y: brickY, status: 1, color: getComputedStyle(document.documentElement).getPropertyValue(colorVar).trim(), letter: null };
+                }
+            }
+
+            const lettersToPlace = [...NAMES.EVERETT, ...NAMES.EMERY];
+            let placedLetters = 0;
+            while(placedLetters < lettersToPlace.length) {
+                const randC = Math.floor(Math.random() * level.cols);
+                const randR = Math.floor(Math.random() * level.rows);
+                if(bricks[randC][randR]?.status === 1 && !bricks[randC][randR].letter) {
+                    bricks[randC][randR].letter = lettersToPlace[placedLetters];
+                    placedLetters++;
+                }
+            }
+            
+            updateUI();
+            updatePowerupTrackerUI();
+        }
+        
+        function createBall(y, x = canvas.width / 2, dx = (Math.random() - 0.5) * 8, dy = -4) {
+            return { x, y, radius: BALL_RADIUS, speed: 6, dx, dy };
+        }
+
+        function drawPaddle() {
+            if (!paddle) return;
+            ctx.beginPath();
+            ctx.moveTo(paddle.x, paddle.y);
+            ctx.quadraticCurveTo(paddle.x + paddle.width / 2, paddle.y + PADDLE_CONCAVITY, paddle.x + paddle.width, paddle.y);
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = powerups.emery.timer > 0 ? 10 : 5;
+            ctx.shadowColor = 'cyan';
+            ctx.shadowBlur = 20;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        }
+
+        function drawBalls() {
+            balls.forEach(ball => {
+                ctx.beginPath();
+                ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+                ctx.fillStyle = 'white';
+                ctx.shadowColor = 'cyan';
+                ctx.shadowBlur = 20;
+                ctx.fill();
+                ctx.closePath();
+                ctx.shadowBlur = 0;
+            });
+        }
+
+        function drawBricks() {
+            bricks.forEach(column => {
+                column.forEach(brick => {
+                    if (brick.status === 1) {
+                        ctx.beginPath();
+                        ctx.arc(brick.x, brick.y, BRICK_RADIUS, 0, Math.PI * 2);
+                        ctx.fillStyle = brick.letter ? 'white' : brick.color;
+                        ctx.shadowColor = brick.letter ? 'white' : brick.color;
+                        ctx.shadowBlur = 15;
+                        ctx.fill();
+                        ctx.closePath();
+                        
+                        if(brick.letter) {
+                            ctx.font = 'bold 20px Poppins';
+                            ctx.fillStyle = 'black';
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            ctx.fillText(brick.letter, brick.x, brick.y);
+                        }
+                    }
+                });
+            });
+            ctx.shadowBlur = 0;
+        }
+        
+        function drawParticles() {
+            for(let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.fill();
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.02;
+                if(p.life <= 0) particles.splice(i, 1);
+            }
+            ctx.globalAlpha = 1.0;
+        }
+
+        function moveBalls() {
+            balls.forEach((ball, index) => {
+                ball.x += ball.dx;
+                ball.y += ball.dy;
+
+                if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) ball.dx *= -1;
+                if (ball.y - ball.radius < 0) ball.dy *= -1;
+                if (ball.y + ball.radius > canvas.height) balls.splice(index, 1);
+            });
+
+            if (balls.length === 0) {
+                lives--;
+                if (lives <= 0) {
+                    gameOver = true;
+                } else {
+                    balls.push(createBall(paddle.y - BALL_RADIUS));
+                }
+            }
+        }
+        
+        function paddleCollision() {
+            balls.forEach(ball => {
+                if (ball.x > paddle.x && ball.x < paddle.x + paddle.width && ball.y + ball.radius > paddle.y && ball.y - ball.radius < paddle.y + PADDLE_CONCAVITY) {
+                    const paddleCenter = paddle.x + paddle.width / 2;
+                    const distFromCenter = ball.x - paddleCenter;
+                    const normalizedDist = distFromCenter / (paddle.width / 2);
+                    const curveY = PADDLE_CONCAVITY * (1 - (normalizedDist * normalizedDist)) + paddle.y;
+                    
+                    if (ball.y + ball.radius > curveY && ball.dy > 0) {
+                        ball.dy *= -1;
+                        ball.dx = normalizedDist * ball.speed * 1.5;
+                    }
+                }
+            });
+        }
+
+        function brickCollision() {
+            let allBricksCleared = true;
+            balls.forEach(ball => {
+                bricks.forEach(column => {
+                    column.forEach(brick => {
+                        if (brick.status === 1) {
+                            allBricksCleared = false;
+                            const dist = Math.hypot(ball.x - brick.x, ball.y - brick.y);
+                            if (dist < ball.radius + BRICK_RADIUS) {
+                                brick.status = 0;
+                                ball.dy *= -1;
+                                score += 10;
+                                createExplosion(brick.x, brick.y, brick.letter ? 'white' : brick.color);
+                                if(brick.letter) handleLetterCollection(brick.letter);
+                            }
+                        }
+                    });
+                });
+            });
+            if (allBricksCleared) {
+                if (currentLevel + 1 < levels.length) {
+                    init(currentLevel + 1);
+                } else {
+                    gameWon = true;
+                }
+            }
+        }
+
+        function handleLetterCollection(letter) {
+            let everettIndex = powerups.everett.required.indexOf(letter);
+            if (everettIndex > -1) {
+                powerups.everett.collected.push(powerups.everett.required.splice(everettIndex, 1)[0]);
+            } else {
+                let emeryIndex = powerups.emery.required.indexOf(letter);
+                if (emeryIndex > -1) {
+                    powerups.emery.collected.push(powerups.emery.required.splice(emeryIndex, 1)[0]);
+                }
+            }
+
+            if (powerups.everett.required.length === 0) activateEverettPowerup();
+            if (powerups.emery.required.length === 0) activateEmeryPowerup();
+            
+            updatePowerupTrackerUI();
+        }
+
+        function activateEverettPowerup() {
+            powerups.everett.timer = POWERUP_DURATION;
+            if (balls.length > 0) {
+                balls.push(createBall(balls[0].y, balls[0].x));
+                balls.push(createBall(balls[0].y, balls[0].x));
+            }
+            powerups.everett.required = [...NAMES.EVERETT];
+            powerups.everett.collected = [];
+        }
+        
+        function activateEmeryPowerup() {
+            powerups.emery.timer = POWERUP_DURATION;
+            paddle.width = PADDLE_WIDTH * 1.5;
+            powerups.emery.required = [...NAMES.EMERY];
+            powerups.emery.collected = [];
+        }
+
+        function updatePowerups() {
+            if (powerups.emery.timer > 0) {
+                powerups.emery.timer--;
+                if (powerups.emery.timer <= 0) paddle.width = PADDLE_WIDTH;
+            }
+            if (powerups.everett.timer > 0) powerups.everett.timer--;
+        }
+
+        function createExplosion(x, y, color) {
+             for(let i=0; i < 15; i++) {
+                particles.push({ x, y, vx: (Math.random() - 0.5) * 5, vy: (Math.random() - 0.5) * 5, size: Math.random() * 3 + 1, life: Math.random() * 0.5 + 0.5, color });
+            }
+        }
+        
+        function updateUI() {
+            scoreEl.innerText = score;
+            livesEl.innerText = lives;
+            levelEl.innerText = currentLevel + 1;
+        }
+        
+        function updatePowerupTrackerUI() {
+            everettTrackerEl.innerHTML = NAMES.EVERETT.map(letter => `<span class="${powerups.everett.required.indexOf(letter) === -1 ? 'collected' : ''}">${letter}</span>`).join('');
+            emeryTrackerEl.innerHTML = NAMES.EMERY.map(letter => `<span class="${powerups.emery.required.indexOf(letter) === -1 ? 'collected' : ''}">${letter}</span>`).join('');
+        }
+
+        async function showEndScreen(win) {
+            cancelAnimationFrame(animationFrameId);
+            overlay.classList.remove('hidden');
+            const message = win ? "You Win!" : "Game Over";
+            overlayContent.innerHTML = `
+                <h1>${message}</h1>
+                <p>Final Score: ${score}</p>
+                <input type="text" id="name-input" placeholder="Enter Your Name" maxlength="15">
+                <button id="submit-score-button" class="game-button">Submit Score</button>
+            `;
+            document.getElementById('submit-score-button').addEventListener('click', async () => {
+                const nameInput = document.getElementById('name-input');
+                const playerName = nameInput.value.trim() || "Anonymous";
+                if(db) {
+                     await addDoc(collection(db, "leaderboard"), { name: playerName, score: score });
+                }
+                await displayLeaderboard();
+            });
+        }
+        
+        async function displayLeaderboard() {
+             overlayContent.innerHTML = '<h1>Leaderboard</h1><p>Loading...</p>';
+             if(!db) {
+                 overlayContent.innerHTML += '<p>Could not connect to leaderboard.</p><button id="play-again-button" class="game-button">Play Again</button>';
+                 document.getElementById('play-again-button').addEventListener('click', startGame);
+                 return;
+             }
+
+             const q = query(collection(db, "leaderboard"), orderBy("score", "desc"), limit(10));
+             const querySnapshot = await getDocs(q);
+             let leaderboardHTML = '<ol id="leaderboard">';
+             querySnapshot.forEach((doc) => {
+                 const data = doc.data();
+                 leaderboardHTML += `<li><span>${data.name}</span> <span>${data.score}</span></li>`;
+             });
+             leaderboardHTML += '</ol>';
+             overlayContent.innerHTML = `<h1>Leaderboard</h1>${leaderboardHTML}<button id="play-again-button" class="game-button">Play Again</button>`;
+             document.getElementById('play-again-button').addEventListener('click', startGame);
+        }
+        
+        function loop() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawPaddle();
+            drawBalls();
+            drawBricks();
+            drawParticles();
+            
+            moveBalls();
+            paddleCollision();
+            brickCollision();
+            updatePowerups();
+            updateUI();
+            updatePowerupTrackerUI();
+
+            if (gameOver || gameWon) {
+                showEndScreen(gameWon);
+                return;
+            }
+
+            animationFrameId = requestAnimationFrame(loop);
+        }
+
+        document.addEventListener('mousemove', e => {
+            if (!paddle) return;
+            let mouseX = e.clientX - canvas.getBoundingClientRect().left;
+            paddle.x = mouseX - paddle.width / 2;
+            if (paddle.x < 0) paddle.x = 0;
+            if (paddle.x + paddle.width > canvas.width) paddle.x = canvas.width - paddle.width;
+        });
+        
+        overlay.addEventListener('click', (e) => {
+            if (e.target.id === 'start-button') {
+                startGame();
+            }
+        });
+
+        setupFirebase();
+
+    </script>
+</body>
+</html>
+
